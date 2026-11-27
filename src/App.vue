@@ -13,7 +13,7 @@
          remplace tout le reste. Un lien de partie (?partie=) est rejoue apres. -->
     <div v-if="screen === 'boot'" class="flex-1"></div>
     <div v-else-if="screen === 'login'" class="relative flex-1 overflow-y-auto z-10">
-      <Connexion :invited="!!joinCode" @connected="onConnected" />
+      <Connexion :invited="!!joinCode" @connected="onConnected" @guest="guest = true" />
     </div>
 
     <!-- Page d'accueil -->
@@ -225,6 +225,7 @@ export default {
   data() {
     return {
       user: null,
+      guest: false, // ponytail: secours tant que l'envoi des codes email est en panne
       authReady: false,
       selectedGame: 'cricket',
       // « Jouer a distance » est une option de la partie en cours de creation.
@@ -313,7 +314,7 @@ export default {
     // a distance. Le distant n'a pas de racine a lui.
     screen() {
       if (!this.authReady) return 'boot';
-      if (!this.user) return 'login';
+      if (!this.user && !this.guest) return 'login';
       if (this.remoteView === 'game') return 'remote-game';
       if (this.remoteView === 'join') return 'remote-join';
       return this.currentComponent ? 'local-game' : 'home';
@@ -325,6 +326,7 @@ export default {
     // Ce qui empeche de lancer CETTE partie a distance (chaine vide = rien).
     remoteBlock() {
       if (!this.remotePlay) return '';
+      if (!this.user) return 'Connecte-toi pour jouer à distance.';
       const g = this.selectedGameEntry;
       if (!g || !g.remoteId) return `${this.selectedGameName} ne se joue pas encore à distance.`;
       const meta = this.remoteMeta && this.remoteMeta[g.remoteId];
@@ -423,6 +425,7 @@ export default {
       const m = await loadAuth();
       m.logout();
       this.user = null;
+      this.guest = false;
       this.currentComponent = null;
       this.exitRemote();
     },
