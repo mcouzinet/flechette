@@ -142,6 +142,11 @@
 
           <!-- Barre de lancement : hors de la zone qui defile, pour ne jamais
                recouvrir la derniere tuile. -->
+          <div v-if="savedGameEntry" class="launch-bar flex items-center justify-between flex-shrink-0 gap-3" style="border-color: var(--chalk-gold)">
+            <span class="text-base xl:text-[22px] leading-tight" style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-gold)">
+              {{ savedGameEntry.name }} en cours · {{ savedGame.playerList.map((p) => p.name).join(', ') }}</span>
+            <button @click="resumeSavedGame" class="chalk-btn-big text-xl xl:text-[30px] whitespace-nowrap" style="color: var(--chalk-gold)">Reprendre</button>
+          </div>
           <div class="launch-bar flex items-center justify-between flex-shrink-0 gap-3">
             <span class="text-base xl:text-[22px] leading-tight" style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-faint)">
               <template v-if="players.length < 2">Il faut au moins deux joueurs sur la feuille.</template>
@@ -174,7 +179,7 @@
 
     <!-- Composant de jeu -->
     <div v-else class="relative flex-1 xl:overflow-hidden z-10">
-      <component :is="currentComponent" :players="players" @exit="currentComponent = null" />
+      <component :is="currentComponent" :players="players" :resume="resuming" @exit="currentComponent = null" />
     </div>
 
   </main>
@@ -186,6 +191,7 @@ import { defineAsyncComponent } from 'vue';
 import GameLoading from './components/GameLoading.vue';
 import GameLoadError from './components/GameLoadError.vue';
 import { Capacitor } from '@capacitor/core';
+import { readSavedGame } from './mixins/gameSessionMixin.js';
 
 // Les comptes (PocketBase) sont charges a la demande : sans trace de compte,
 // l'ecran de connexion s'affiche sans attendre le SDK.
@@ -292,12 +298,18 @@ export default {
         }
       ],
       currentComponent: null,
+      savedGame: readSavedGame(), // partie locale interrompue, reprenable depuis l'accueil
+      resuming: false,
       players: [],
       newPlayerName: '',
       nextPlayerId: 1
     };
   },
   computed: {
+    savedGameEntry() {
+      const g = this.savedGame;
+      return (g && Array.isArray(g.playerList) && this.games.find((e) => e.component === g.game)) || null;
+    },
     selectedGameEntry() {
       return this.games.find(g => g.id === this.selectedGame) || null;
     },
@@ -338,6 +350,10 @@ export default {
     }
   },
   watch: {
+    // De retour a l'accueil : la partie quittee (ou gagnee) se relit.
+    currentComponent(c) {
+      if (!c) { this.savedGame = readSavedGame(); this.resuming = false; }
+    },
     // Le distant peut rendre la case inapplicable (jeu sans moteur distant) :
     // on la decoche plutot que de laisser une option morte cochee.
     selectedGame() {
@@ -517,8 +533,17 @@ export default {
     savePlayersToStorage() {
       localStorage.setItem('flechette-players', JSON.stringify(this.players));
     },
+    resumeSavedGame() {
+      const saved = this.savedGame;
+      if (!saved || !this.savedGameEntry) return;
+      this.players = saved.playerList;
+      this.savePlayersToStorage();
+      this.resuming = true;
+      this.currentComponent = saved.game;
+    },
     startGameDirectly(game) {
       if (game.component && this.players.length >= 2) {
+        this.resuming = false;
         this.currentComponent = game.component;
         track('Partie commencée', { jeu: game.name, joueurs: this.players.length, distance: false });
       }

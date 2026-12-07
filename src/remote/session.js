@@ -117,11 +117,19 @@ export async function joinSession(code, name = 'Invité') {
   return shapeSession({ ...meta, participants }, [])
 }
 
-/** Abonnement temps réel. cb reçoit l'objet session (ou null si elle disparaît). Rend la fonction de désabonnement. */
+/** Abonnement temps réel. cb reçoit l'objet session (ou null si elle disparaît). Rend la fonction de désabonnement.
+ *
+ *  On s'abonne AVANT de relire, et chaque relecture (démarrage, reconnexion,
+ *  changement d'epoch) garde de côté les événements reçus pendant qu'elle lit :
+ *  un tir posé entre la lecture et l'abonnement, ou pendant une relecture,
+ *  n'est plus perdu ni écrasé. Seule la relecture la plus récente s'applique. */
 export function subscribe(code, cb, onError) {
+  const sid = idOf(code)
   let meta = null
   let rows = []
   let closed = false
+  let generation = 0
+  const buffers = new Set() // événements reçus pendant les relectures en cours
   const unsubs = []
   const emit = () => { if (!closed && meta) cb(shapeSession(meta, rows)) }
   const fail = (e) => {
@@ -130,36 +138,53 @@ export function subscribe(code, cb, onError) {
     else if (onError) onError(e)
   }
 
-  // Rechargement complet : au démarrage, après une reconnexion, et quand l'epoch change.
   const reload = async () => {
-    meta = await fetchSession(code)
-    rows = await fetchActions(code, meta.epoch)
+    const gen = ++generation
+    const buf = { adds: new Map(), dels: new Set() }
+    buffers.add(buf)
+    try {
+      const m = await fetchSession(code)
+      const fetched = await fetchActions(code, m.epoch)
+      if (closed || gen !== generation) return // une relecture plus récente fera foi
+      const merged = new Map(fetched.map((r) => [r.id, r]))
+      for (const [id, r] of buf.adds) if ((r.epoch || 0) === (m.epoch || 0)) merged.set(id, r)
+      for (const id of buf.dels) merged.delete(id)
+      meta = m
+      rows = [...merged.values()]
+      emit()
+    } finally {
+      buffers.delete(buf)
+    }
+  }
+
+  const onAction = (e) => {
+    if (e.record.session !== sid) return
+    for (const b of buffers) {
+      if (e.action === 'delete') { b.dels.add(e.record.id); b.adds.delete(e.record.id) }
+      else b.adds.set(e.record.id, e.record)
+    }
+    if (!meta) return // la relecture initiale appliquera le tampon
+    if (e.action === 'delete') rows = rows.filter((r) => r.id !== e.record.id)
+    else if ((e.record.epoch || 0) === (meta.epoch || 0) && !rows.some((r) => r.id === e.record.id)) rows = [...rows, e.record]
     emit()
   }
 
   ;(async () => {
     try {
-      await reload()
-      unsubs.push(await pb.collection('sessions').subscribe(idOf(code), (e) => {
+      unsubs.push(await pb.collection('sessions').subscribe(sid, (e) => {
         if (e.action === 'delete') { meta = null; cb(null); return }
-        const epochChanged = (e.record.epoch || 0) !== (meta.epoch || 0)
+        const epochChanged = !meta || (e.record.epoch || 0) !== (meta.epoch || 0)
+        if (epochChanged) { reload().catch(fail); return }
         meta = e.record
-        if (epochChanged) reload().catch(fail)
-        else emit()
-      }))
-      unsubs.push(await pb.collection('actions').subscribe('*', (e) => {
-        if (!meta || e.record.session !== meta.id) return
-        if (e.action === 'delete') rows = rows.filter((r) => r.id !== e.record.id)
-        else if ((e.record.epoch || 0) === (meta.epoch || 0) && !rows.some((r) => r.id === e.record.id)) rows = [...rows, e.record]
         emit()
-      }, { query: q(code), filter: pb.filter('session = {:s}', { s: idOf(code) }) }))
-      // Après une coupure, des événements ont pu être perdus : on relit tout.
-      let first = true
-      unsubs.push(await pb.realtime.subscribe('PB_CONNECT', () => {
-        if (first) { first = false; return }
-        reload().catch(fail)
       }))
-      if (closed) unsubs.forEach((u) => u())
+      unsubs.push(await pb.collection('actions').subscribe('*', onAction, { query: q(code), filter: pb.filter('session = {:s}', { s: sid }) }))
+      // Après une coupure, des événements ont pu être perdus : on relit tout.
+      // (Le SDK n'appelle pas ce rappel pour la connexion déjà ouverte, seulement
+      // aux reconnexions : pas de drapeau « premier appel » à ignorer.)
+      unsubs.push(await pb.realtime.subscribe('PB_CONNECT', () => { reload().catch(fail) }))
+      if (closed) { unsubs.forEach((u) => u()); return }
+      await reload()
     } catch (e) {
       fail(e)
     }

@@ -62,6 +62,22 @@ run('session.js sur PocketBase', () => {
     expect(seen).toContain(2)
   })
 
+  it('après une coupure du temps réel, relit les tirs manqués', async () => {
+    const { pb } = await import('../pocketbase.js')
+    const code = await S.createSession({ gameId: 'cricket', players })
+    const seen = []
+    const unsub = S.subscribe(code, (s) => seen.push(s.actions.length))
+    const until = async (n) => { for (let i = 0; i < 50 && seen.at(-1) !== n; i++) await new Promise((r) => setTimeout(r, 100)) }
+    await until(0)
+    // Coupure simulée : le SDK ferme le flux et se reconnecte après 200 ms. Le
+    // tir passe pendant ce temps : aucun événement ne le livre.
+    pb.realtime.connectErrorHandler(new Error('coupure'))
+    await S.throwDart(code, MARK('a', 1))
+    await until(1)
+    unsub()
+    expect(seen.at(-1)).toBe(1)
+  })
+
   it('deux appareils qui tirent en même temps : aucun tir perdu, aucun doublon', async () => {
     const code = await S.createSession({ gameId: 'cricket', players })
     await Promise.all(Array.from({ length: 6 }, (_, i) => S.throwDart(code, MARK(i % 2 ? 'a' : 'b', i % 7))))

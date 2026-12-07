@@ -1,0 +1,56 @@
+/* Partie locale qui ne se perd plus : son état est gardé dans le navigateur à
+   chaque coup, et l'accueil propose « Reprendre la partie » après un retour, un
+   rechargement ou un onglet fermé par iOS. L'écran reste allumé pendant le jeu.
+   Seule la dernière partie est gardée ; elle s'efface quand elle est gagnée. */
+export const SAVE_KEY = 'flechette-partie-en-cours'
+
+// Fenêtres et réglages d'affichage : rien à reprendre.
+const transient = (k) => /^(show|pending)/.test(k) || ['rules', 'errorMessage', 'isFullscreen'].includes(k)
+const signature = (players) => (players || []).map((p) => `${p.id}:${p.name}`).join('|')
+
+export function readSavedGame() {
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY)) } catch (_) { return null }
+}
+export { signature }
+
+export function clearSavedGame() {
+  try { localStorage.removeItem(SAVE_KEY) } catch (_) { /* stockage bloqué */ }
+}
+
+export default {
+  props: { resume: { type: Boolean, default: false } },
+  mounted() {
+    // Après le mounted du jeu, qui pose son état de départ.
+    this.$nextTick(() => {
+      const saved = readSavedGame()
+      if (this.resume && saved && saved.game === this.$options.name && saved.players === signature(this.players)) {
+        for (const [k, v] of Object.entries(saved.data || {})) if (k in this.$data) this.$data[k] = v
+      }
+      this._unwatchSave = this.$watch('$data', () => this.saveGame(), { deep: true })
+      this.saveGame()
+    })
+    this.keepAwake()
+    this._onVisible = () => { if (document.visibilityState === 'visible') this.keepAwake() }
+    document.addEventListener('visibilitychange', this._onVisible)
+  },
+  beforeUnmount() {
+    this._unwatchSave?.()
+    document.removeEventListener('visibilitychange', this._onVisible)
+    this._wakeLock?.release?.().catch(() => {})
+  },
+  methods: {
+    saveGame() {
+      if (this.$data.gameFinished) return clearSavedGame()
+      const data = {}
+      for (const [k, v] of Object.entries(this.$data)) if (!transient(k)) data[k] = v
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ game: this.$options.name, players: signature(this.players), playerList: this.players, at: Date.now(), data }))
+      } catch (_) { /* stockage plein ou bloqué : on joue quand même */ }
+    },
+    // Le téléphone posé sur la table ne doit pas se mettre en veille. Le verrou
+    // tombe quand l'onglet passe en arrière-plan : on le redemande au retour.
+    async keepAwake() {
+      try { this._wakeLock = await navigator.wakeLock?.request('screen') } catch (_) { /* non pris en charge ou refusé */ }
+    },
+  },
+}

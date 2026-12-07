@@ -306,6 +306,7 @@
 import resultsService from '../services/resultsService.js';
 import fullscreenMixin from '../mixins/fullscreenMixin.js';
 import keyboardUndoMixin from '../mixins/keyboardUndoMixin.js';
+import gameSessionMixin from '../mixins/gameSessionMixin.js';
 import GameHeader from './shared/GameHeader.vue';
 import GameModals from './shared/GameModals.vue';
 import HistoryPanel from './shared/HistoryPanel.vue';
@@ -315,7 +316,7 @@ import { RULES } from '../rules.js';
 export default {
   name: "Game301",
   components: { GameHeader, GameModals, HistoryPanel, RulesList },
-  mixins: [fullscreenMixin, keyboardUndoMixin],
+  mixins: [fullscreenMixin, keyboardUndoMixin, gameSessionMixin],
   emits: ['exit'],
   props: {
     players: {
