@@ -13,8 +13,16 @@ function mayHaveAccount() {
   }
 }
 
+// Identifiant choisi par l'appareil (format PocketBase : 15 caractères
+// [a-z0-9]). Une victoire garde le même du premier envoi à l'import : si un
+// envoi a réussi sans que la réponse arrive, le renvoi est refusé comme
+// doublon au lieu d'enregistrer deux fois la même partie.
+const newResultId = () => Array.from(crypto.getRandomValues(new Uint8Array(15)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('')
+const isDuplicate = (e) => e && e.status === 400 && e.response?.data?.id?.code === 'validation_not_unique'
+
 class ResultsService {
   async sendGameVictory(gameData) {
+    gameData = { ...gameData, id: gameData.id || newResultId() }
     track('Partie terminée', { jeu: gameData.gameType, joueurs: gameData.participants.length, distance: false })
     if (!mayHaveAccount()) {
       this.saveToLocalStorage(gameData)
@@ -29,6 +37,7 @@ class ResultsService {
     }
     try {
       const payload = {
+        id: gameData.id,
         jeu: gameData.gameType,
         joueurs: gameData.participants.map(p => p.name),
         scores: gameData.participants.map(p => {
@@ -38,6 +47,8 @@ class ResultsService {
             return p.score || 0
           } else if (['Horloge', 'Killer', 'Morpion'].includes(gameData.gameType)) {
             return p.score || p.totalScore || 0
+          } else if (['Halve-It', 'Baseball', 'Bobs27'].includes(gameData.gameType)) {
+            return p.totalScore ?? p.score ?? 0
           } else {
             const gameRule = parseInt(gameData.gameType)
             return gameRule - (p.score || 0)
@@ -62,6 +73,7 @@ class ResultsService {
     try {
       const victories = JSON.parse(localStorage.getItem('dartVictories') || '[]')
       victories.push({
+        id: gameData.id,
         date: new Date().toISOString(),
         gameType: gameData.gameType,
         winner: gameData.winner.name,
@@ -77,8 +89,10 @@ class ResultsService {
   }
 
   /** Envoie dans le compte les victoires gardées dans ce navigateur avant la
-   *  connexion. Chacune quitte le stockage local dès qu'elle est enregistrée :
-   *  une coupure en route ne crée ni perte ni doublon au prochain essai. */
+   *  connexion. Chacune quitte le stockage local dès qu'elle est enregistrée
+   *  (ou refusée comme doublon grâce à son identifiant) : une coupure en route
+   *  ne crée ni perte ni doublon. Une entrée que le serveur refuse pour une
+   *  autre raison est écartée au lieu de bloquer toutes les suivantes. */
   async importLocalVictories() {
     const { currentUser } = await loadAccount()
     const { pb } = await import('../pocketbase.js')
@@ -88,20 +102,27 @@ class ResultsService {
     let sent = 0
     while (pending.length) {
       const v = pending[0]
-      await pb.collection('game_results').create({
-        jeu: v.gameType,
-        joueurs: v.participants || [],
-        scores: [],
-        vainqueur: v.winner,
-        scoreVainqueur: v.score,
-        totalMoves: v.totalMoves,
-        date: (v.date || '').split('T')[0],
-        user: user.id,
-        extra: { importeDe: 'navigateur', date: v.date },
-      })
+      try {
+        await pb.collection('game_results').create({
+          ...(v.id ? { id: v.id } : {}),
+          jeu: v.gameType,
+          joueurs: v.participants || [],
+          scores: [],
+          vainqueur: v.winner,
+          scoreVainqueur: v.score,
+          totalMoves: v.totalMoves,
+          date: (v.date || '').split('T')[0],
+          user: user.id,
+          extra: { importeDe: 'navigateur', date: v.date },
+        })
+        sent++
+      } catch (e) {
+        if (isDuplicate(e)) { /* déjà enregistrée */ }
+        else if (e && e.status === 400) console.warn('Victoire locale écartée, refusée par le serveur :', e.response?.data)
+        else throw e // réseau ou serveur : on réessaiera au prochain démarrage
+      }
       pending = pending.slice(1)
       localStorage.setItem('dartVictories', JSON.stringify(pending))
-      sent++
     }
     return sent
   }

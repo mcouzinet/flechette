@@ -19,6 +19,12 @@ export function clearSavedGame() {
 
 export default {
   props: { resume: { type: Boolean, default: false } },
+  // Garde-fou commun : sendVictory ne part qu'une fois par partie. Il retombe
+  // quand l'historique se vide (« Relancer », changement de règle).
+  data() { return { victorySent: false } },
+  watch: {
+    'history.length'(n) { if (n === 0) this.victorySent = false },
+  },
   mounted() {
     // Après le mounted du jeu, qui pose son état de départ.
     this.$nextTick(() => {

@@ -130,7 +130,7 @@
 
             <!-- Bouton Manque -->
             <button
-              @click="selectMiss()"
+              @click="selectMiss(); addScore()"
               class="g3-type-btn"
               :style="{
                 color: scoreType === 'miss' ? 'var(--chalk-bg)' : 'var(--chalk-faint)',
@@ -146,8 +146,9 @@
             <button
               v-for="number in dartNumbers"
               :key="number"
-              @click="selectScore(number)"
-              class="g3-num-btn"
+              @click="selectScore(number); addScore()"
+              :disabled="number === 25 && scoreType === 'triple'"
+              class="g3-num-btn disabled:opacity-30"
               :style="{
                 color: selectedScore === number ? 'var(--chalk-bg)' : 'var(--chalk-cream)',
                 background: selectedScore === number ? 'var(--chalk-gold)' : 'transparent',
@@ -157,16 +158,6 @@
             </button>
           </div>
 
-          <!-- Valider -->
-          <div class="flex justify-center">
-            <button
-              @click="addScore"
-              :disabled="!canAddScore"
-              :class="canAddScore ? 'chalk-btn-green' : 'chalk-btn-ghost'"
-              :style="{ opacity: canAddScore ? 1 : 0.4, cursor: canAddScore ? 'pointer' : 'not-allowed', fontSize: '23px', padding: '8px 28px' }">
-              Valider le score
-            </button>
-          </div>
         </div>
       </section>
 
@@ -241,22 +232,12 @@
       </template>
     </GameModals>
 
-    <!-- Modal d'information (local - specific to 301) -->
-    <div v-if="showErrorModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50">
-      <div class="chalk-grain rounded-2xl p-8 border-2 border-dashed max-w-md mx-4"
-        style="background: radial-gradient(120% 80% at 50% 0%, #1e2e28, var(--chalk-bg) 70%); border-color: var(--chalk-line)">
-        <div class="text-center">
-          <div class="text-5xl mb-4"></div>
-          <h3 class="text-2xl mb-4" style="font-family: var(--font-display); color: var(--chalk-gold)">ROUND ANNUL&Eacute;</h3>
-          <p class="text-center mb-6" style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-faint)">
-            {{ errorMessage }}
-          </p>
-          <div class="text-[14px]" style="color: var(--chalk-faint2)">
-            Cette popup se fermera automatiquement...
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- Dépassement : bandeau qui n'empêche pas de saisir la suite. -->
+    <button v-if="showErrorModal" type="button" role="status" @click="showErrorModal = false"
+      class="fixed left-1/2 -translate-x-1/2 z-50 rounded-2xl border-2 border-dashed px-5 py-3 max-w-[92vw]"
+      style="top: calc(12px + env(safe-area-inset-top)); background: var(--chalk-bg2); border-color: var(--chalk-red); color: var(--chalk-cream); font-family: var(--font-hand); font-weight: 600; font-size: 21px">
+      {{ errorMessage }}
+    </button>
   </div>
 </template>
 
@@ -422,7 +403,8 @@ export default {
         const back = this.currentPlayer.turnStart;
         this.errorMessage = `Dépassement : ${this.currentPlayer.name} revient à ${back}.`;
         this.showErrorModal = true;
-        setTimeout(() => { this.showErrorModal = false; }, 5000);
+        clearTimeout(this._bustTimer);
+        this._bustTimer = setTimeout(() => { this.showErrorModal = false; }, 3500);
 
         this.history.push({ ...before, playerName: this.currentPlayer.name, score: 0, type: 'bust', remaining: back });
         this.currentPlayer.score = back;
@@ -460,11 +442,11 @@ export default {
         this.nextPlayer();
       }
 
-      // La zone se rechoisit à chaque fléchette ; le multiplicateur, lui, reste
-      // armé jusqu'au changement de main. Il retombait sur Simple après CHAQUE
-      // fléchette, en silence : une volée T20/T20/T20 s'enregistrait 100 au
-      // lieu de 180.
-      this.selectedScore = this.scoreType === 'miss' ? 0 : null;
+      // Toucher un numéro enregistre la fléchette. Le multiplicateur reste armé
+      // jusqu'au changement de main (une volée T20/T20/T20 = 180) ; « Manqué »,
+      // lui, ne vaut que pour la fléchette qu'il enregistre.
+      if (this.scoreType === 'miss') this.scoreType = 'single';
+      this.selectedScore = null;
     },
 
 
@@ -548,6 +530,9 @@ export default {
     },
 
     async sendVictory(winner) {
+      // Une partie = une victoire enregistrée, même si on annule puis rejoue le dernier coup.
+      if (this.victorySent) return;
+      this.victorySent = true;
       try {
         const gameData = resultsService.prepareGameData(winner, this.gamePlayers, this.history, this.gameRule.toString());
         await resultsService.sendGameVictory(gameData);

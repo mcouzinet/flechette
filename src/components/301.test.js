@@ -49,3 +49,24 @@ describe('301 : dépassement', () => {
     expect(vm.gamePlayers[0]).toMatchObject({ score: 291, dartsLeft: 1 })
   })
 })
+
+describe('301 : saisie et victoire', () => {
+  it('Manqué ne vaut que pour une fléchette', () => {
+    const { vm } = game()
+    vm.selectMiss(); vm.addScore()
+    vm.selectScore(20); vm.addScore()
+    expect(vm.gamePlayers[0].score).toBe(281)
+  })
+
+  it("annuler puis rejouer la fléchette gagnante n'enregistre qu'une victoire", async () => {
+    const { default: results } = await import('../services/resultsService.js')
+    results.sendGameVictory.mockClear()
+    const { vm, dart } = game()
+    vm.gamePlayers[0].score = 40; vm.gamePlayers[0].turnStart = 40
+    dart(20, 'double')
+    vm.undoLastScore()
+    dart(20, 'double')
+    await Promise.resolve()
+    expect(results.sendGameVictory).toHaveBeenCalledTimes(1)
+  })
+})

@@ -466,6 +466,9 @@ export default {
     },
 
     async sendVictory(winner) {
+      // Une partie = une victoire enregistrée, même si on annule puis rejoue le dernier coup.
+      if (this.victorySent) return;
+      this.victorySent = true;
       try {
         const gameData = resultsService.prepareGameData(winner, this.participants, this.history, 'Cricket');
         await resultsService.sendGameVictory(gameData);

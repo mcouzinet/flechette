@@ -7,7 +7,13 @@ const created = []
 let failAt = -1
 vi.mock('./account.js', () => ({ currentUser: () => ({ id: 'u1' }) }))
 vi.mock('../pocketbase.js', () => ({
-  pb: { collection: () => ({ create: async (r) => { if (created.length === failAt) throw new Error('réseau'); created.push(r) } }) },
+  pb: { collection: () => ({ create: async (r) => {
+    if (created.length === failAt) throw new Error('réseau')
+    const err = (data) => Object.assign(new Error('400'), { status: 400, response: { data } })
+    if (r.id && created.some((c) => c.id === r.id)) throw err({ id: { code: 'validation_not_unique' } })
+    if (r.vainqueur === 'trop-long') throw err({ vainqueur: { code: 'validation_length_out_of_range' } })
+    created.push(r)
+  } }) },
 }))
 import results from './resultsService.js'
 
@@ -32,5 +38,20 @@ describe('importLocalVictories', () => {
     failAt = -1
     await results.importLocalVictories()
     expect(created.map((r) => r.vainqueur)).toEqual(['A', 'C'])
+  })
+
+  it("une victoire déjà arrivée (réponse perdue) n'est pas enregistrée deux fois", async () => {
+    created.push({ id: 'abcdefghij12345', vainqueur: 'A' })
+    localStorage.setItem('dartVictories', JSON.stringify([{ ...victory('A'), id: 'abcdefghij12345' }, victory('C')]))
+    expect(await results.importLocalVictories()).toBe(1)
+    expect(created.map((r) => r.vainqueur)).toEqual(['A', 'C'])
+    expect(results.getLocalVictories()).toEqual([])
+  })
+
+  it('une entrée refusée par le serveur est écartée sans bloquer les suivantes', async () => {
+    localStorage.setItem('dartVictories', JSON.stringify([victory('trop-long'), victory('C')]))
+    expect(await results.importLocalVictories()).toBe(1)
+    expect(created.map((r) => r.vainqueur)).toEqual(['C'])
+    expect(results.getLocalVictories()).toEqual([])
   })
 })
