@@ -13,11 +13,16 @@ run('session.js sur PocketBase', () => {
     globalThis.EventSource = EventSource
     import.meta.env.VITE_PB_URL = URL
     S = await import('./session.js')
-    // La connexion est obligatoire : un compte de test, connecté par mot de passe.
+    // La connexion est obligatoire et sans mot de passe : un compte de test créé
+    // puis ouvert par le superutilisateur local (scripts/test-pb.sh).
     const { pb } = await import('../pocketbase.js')
-    const email = `test-${Date.now()}@example.com`, password = 'motdepasse-de-test'
-    await pb.collection('users').create({ email, password, passwordConfirm: password })
-    await pb.collection('users').authWithPassword(email, password)
+    const { default: PocketBase } = await import('pocketbase')
+    const admin = new PocketBase(URL)
+    await admin.collection('_superusers').authWithPassword('test@example.com', 'motdepasse-de-test')
+    const password = 'motdepasse-de-test'
+    const user = await admin.collection('users').create({ email: `test-${Date.now()}@example.com`, password, passwordConfirm: password })
+    const as = await admin.collection('users').impersonate(user.id, 3600)
+    pb.authStore.save(as.authStore.token, as.authStore.record)
   })
 
   it('refuse tout à un visiteur sans compte', async () => {

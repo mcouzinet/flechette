@@ -186,7 +186,9 @@
                 <span class="text-[18px]" style="font-family: var(--font-display)">{{ entry.score }}</span>
                 <span class="text-[13px] ml-1" style="color: var(--chalk-faint2)">points</span>
               </div>
-              <div v-if="entry.type !== 'single' && entry.type !== 'miss'"
+              <div v-if="entry.type === 'bust'" class="px-2 py-0.5 rounded-full text-[13px]"
+                style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-red); background: rgba(239,139,111,0.12)">dépassé</div>
+              <div v-else-if="entry.type === 'double' || entry.type === 'triple'"
                 class="px-2 py-0.5 rounded-full text-[13px]"
                 :style="{
                   fontFamily: 'var(--font-hand)', fontWeight: 600,
@@ -374,6 +376,7 @@ export default {
       this.gamePlayers = this.players.map(player => ({
         ...player,
         score: this.gameRule,
+        turnStart: this.gameRule, // score au début de la volée, rendu en cas de dépassement
         dartsLeft: 3,
         winner: false
       }));
@@ -404,54 +407,31 @@ export default {
 
       const newScore = this.currentPlayer.score - actualScore;
 
-      // Vérifier si le score est valide (pas en dessous de 0)
+      // Chaque entrée garde l'état d'avant le coup : Annuler le restaure tel quel.
+      const before = {
+        playerIndex: this.currentPlayerIndex,
+        scoreBefore: this.currentPlayer.score,
+        dartsBefore: this.currentPlayer.dartsLeft,
+        turnStartBefore: this.currentPlayer.turnStart,
+      };
+
+      // Dépassement : la volée ne compte pas, le joueur revient à son score du
+      // début de volée et passe la main. Une seule entrée, un seul Annuler.
       if (newScore < 0) {
-        // Score invalide : annuler le round et considérer 3 fléchettes manquées
-        // Afficher la popup d'erreur
-        this.errorMessage = 'Score trop élevé ! Round annulé - 3 fléchettes manquées.';
+        const back = this.currentPlayer.turnStart;
+        this.errorMessage = `Dépassement : ${this.currentPlayer.name} revient à ${back}.`;
         this.showErrorModal = true;
+        setTimeout(() => { this.showErrorModal = false; }, 5000);
 
-        // Fermer automatiquement après 5 secondes
-        setTimeout(() => {
-          this.showErrorModal = false;
-        }, 5000);
-
-        // Calculer le score d'origine (avant le début du tour)
-        const currentTurnEntries = this.history.filter(entry =>
-          entry.playerName === this.currentPlayer.name &&
-          this.currentPlayer.dartsLeft < 3
-        );
-
-        // Récupérer le score d'origine
-        let originalScore = this.currentPlayer.score;
-        currentTurnEntries.forEach(entry => {
-          originalScore += entry.score; // Annuler les coups précédents du tour
-        });
-
-        // Remettre le joueur à son score d'origine
-        this.currentPlayer.score = originalScore;
-
-        // Enregistrer 3 fléchettes manquées dans l'historique
-        for (let i = 0; i < 3; i++) {
-          this.history.push({
-            playerName: this.currentPlayer.name,
-            score: 0,
-            type: 'miss',
-            remaining: originalScore
-          });
-        }
-
-        // Passer au joueur suivant
+        this.history.push({ ...before, playerName: this.currentPlayer.name, score: 0, type: 'bust', remaining: back });
+        this.currentPlayer.score = back;
         this.nextPlayer();
-
-        // Reset du score actuel
-        this.selectedScore = null;
-        this.scoreType = 'single';
         return;
       }
 
       // Enregistrer dans l'historique
       this.history.push({
+        ...before,
         playerName: this.currentPlayer.name,
         score: actualScore,
         type: this.scoreType,
@@ -494,6 +474,7 @@ export default {
       // Passer au joueur suivant (seulement si le jeu n'est pas fini)
       if (!this.gameFinished) {
         this.currentPlayerIndex = (this.currentPlayerIndex + 1) % this.gamePlayers.length;
+        this.currentPlayer.turnStart = this.currentPlayer.score;
       }
 
       // Le multiplicateur se désarme au changement de main, jamais avant.
@@ -504,25 +485,17 @@ export default {
     undoLastScore() {
       if (this.history.length === 0) return;
 
-      const lastEntry = this.history.pop();
-
-      // Trouver le joueur correspondant
-      const player = this.gamePlayers.find(p => p.name === lastEntry.playerName);
-      if (player) {
-        // Recalculer le score précédent
-        player.score = lastEntry.remaining + lastEntry.score;
-        player.dartsLeft++;
-        player.winner = false;
-        this.gameFinished = false;
-        this.showWinnerModal = false;
-        this.winner = null;
-
-        // Revenir au joueur précédent si nécessaire
-        if (player.dartsLeft > 3) {
-          player.dartsLeft = 1;
-          this.currentPlayerIndex = this.gamePlayers.findIndex(p => p.id === player.id);
-        }
-      }
+      const last = this.history.pop();
+      const player = this.gamePlayers[last.playerIndex];
+      if (!player) return;
+      player.score = last.scoreBefore;
+      player.dartsLeft = last.dartsBefore;
+      player.turnStart = last.turnStartBefore;
+      player.winner = false;
+      this.currentPlayerIndex = last.playerIndex;
+      this.gameFinished = false;
+      this.showWinnerModal = false;
+      this.winner = null;
     },
 
     // Le sélecteur propose, la modale décide. En v-model la nouvelle valeur
@@ -558,6 +531,7 @@ export default {
     resetGame() {
       this.gamePlayers.forEach(player => {
         player.score = this.gameRule;
+        player.turnStart = this.gameRule;
         player.dartsLeft = 3;
         player.winner = false;
       });

@@ -4,6 +4,7 @@
 set -eu
 API=${STONK_API_DIR:-$HOME/Developer/stonk-api}
 DIR=$(mktemp -d)
+"$API/pocketbase-local" superuser upsert test@example.com motdepasse-de-test --dir "$DIR" --migrationsDir "$API/pb_migrations" --hooksDir "$API/pb_hooks" >/dev/null
 RATE_LIMIT=off "$API/pocketbase-local" serve --dir "$DIR" --migrationsDir "$API/pb_migrations" --hooksDir "$API/pb_hooks" --http 127.0.0.1:8099 >/dev/null 2>&1 &
 PID=$!
 trap 'kill $PID; rm -rf "$DIR"' EXIT
