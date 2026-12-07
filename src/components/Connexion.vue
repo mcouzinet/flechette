@@ -33,7 +33,6 @@
       </div>
 
       <p v-if="error" class="cx-error" role="alert">{{ error }}</p>
-      <button v-if="!invited" class="cx-link" @click="$emit('guest')">jouer sans compte</button>
     </div>
   </div>
 </template>
@@ -44,7 +43,7 @@ import { requestCode, verifyCode, signInWithProvider, listProviders } from '../s
 export default {
   name: 'Connexion',
   props: { invited: { type: Boolean, default: false } },
-  emits: ['connected', 'guest'],
+  emits: ['connected'],
   data() {
     return {
       LABELS: { google: 'Continuer avec Google', discord: 'Continuer avec Discord', apple: ' Continuer avec Apple' },
