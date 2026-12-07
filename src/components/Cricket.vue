@@ -392,7 +392,9 @@ export default {
     cancel() {
       if (this.history.length === 0) return;
       const last = this.history[this.history.length - 1];
-      const participant = last.participant;
+      // Par l'id : après une reprise de partie, l'historique relu du navigateur
+      // porte des copies, pas les joueurs affichés.
+      const participant = this.participants.find((p) => p.id === last.participant.id) || last.participant;
       const nbr = last.nbr;
       const pointsInflicted = last.pointsInflicted || 0;
       if (pointsInflicted > 0) {

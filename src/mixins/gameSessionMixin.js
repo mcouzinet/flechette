@@ -31,6 +31,7 @@ export default {
       const saved = readSavedGame()
       if (this.resume && saved && saved.game === this.$options.name && saved.players === signature(this.players)) {
         for (const [k, v] of Object.entries(saved.data || {})) if (k in this.$data) this.$data[k] = v
+        this.relinkPlayers()
       }
       this._unwatchSave = this.$watch('$data', () => this.saveGame(), { deep: true })
       this.saveGame()
@@ -45,6 +46,24 @@ export default {
     this._wakeLock?.release?.().catch(() => {})
   },
   methods: {
+    // Le JSON relu donne des copies : l'historique et les champs comme `winner`
+    // ne pointent plus sur les joueurs affichés, et Annuler modifiait une copie.
+    // On rebranche tout objet joueur (reconnu par son id) sur le vrai.
+    relinkPlayers() {
+      const live = new Map()
+      for (const list of [this.$data.gamePlayers, this.$data.participants]) {
+        if (Array.isArray(list)) for (const p of list) if (p && p.id != null) live.set(p.id, p)
+      }
+      const link = (v) => (v && typeof v === 'object' && !Array.isArray(v) && live.has(v.id) && live.get(v.id) !== v ? live.get(v.id) : v)
+      for (const k of Object.keys(this.$data)) {
+        if (k !== 'gamePlayers' && k !== 'participants') this.$data[k] = link(this.$data[k])
+      }
+      if (Array.isArray(this.$data.history)) {
+        for (const entry of this.$data.history) {
+          if (entry && typeof entry === 'object') for (const k of Object.keys(entry)) entry[k] = link(entry[k])
+        }
+      }
+    },
     saveGame() {
       if (this.$data.gameFinished) return clearSavedGame()
       const data = {}
