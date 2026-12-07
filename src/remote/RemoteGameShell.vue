@@ -14,7 +14,7 @@
       @confirm-reset="showReset = true">
       <template #title-extra>
         <!-- remote code + presence chip, in place of the local variant select -->
-        <span class="rgs-code" @click="$emit('share')">{{ code }}</span>
+        <button type="button" class="rgs-code" :aria-label="`Partager le code ${code}`" @click="$emit('share')">{{ code }}</button>
         <span class="rgs-presence" :title="presenceTitle">
           <span class="rgs-dot" :class="{ live: connected }"></span>{{ participantCount }}
         </span>
@@ -48,14 +48,14 @@
     <GameModals
       :show-rules="showRules"
       :show-reset="showReset"
-      :show-winner="finished"
+      :show-winner="finished && !winnerDismissed"
       :rules-title="`RÈGLES · ${title}`"
       reset-message="Réinitialiser la partie pour tout le monde ?<br><span style=&quot;color: var(--chalk-red)&quot;>Cette action est irréversible.</span>"
       :winner-name="winnerName"
       @close-rules="showRules = false"
       @close-reset="showReset = false"
       @confirm-reset="onReset"
-      @close-winner="$emit('back')"
+      @close-winner="winnerDismissed = true"
       @new-game="onReset">
       <template #rules-content><slot name="rules-content">Règles du jeu.</slot></template>
       <!-- Ne relayer la fente QUE si quelqu'un la remplit : un `<template>`
@@ -89,7 +89,12 @@ export default {
   },
   emits: ['back', 'undo', 'reset', 'share'],
   data() {
-    return { showRules: false, showReset: false }
+    return { showRules: false, showReset: false, winnerDismissed: false }
+  },
+  watch: {
+    // « Continuer » ferme seulement la fenêtre : on reste sur le plateau. Elle
+    // revient à la prochaine victoire.
+    finished(f) { if (!f) this.winnerDismissed = false },
   },
   methods: {
     onReset() {
@@ -103,7 +108,7 @@ export default {
 <style scoped>
 .rgs-code {
   font-family: var(--font-display); font-size: 18px; letter-spacing: 2px;
-  color: var(--chalk-gold); cursor: pointer; padding: 0 4px;
+  color: var(--chalk-gold); cursor: pointer; padding: 0 4px; background: transparent; border: none; min-height: 44px;
 }
 .rgs-presence { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-hand); font-size: 16px; color: var(--chalk-faint); }
 .rgs-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--chalk-faint2); }

@@ -47,6 +47,7 @@
 </template>
 
 <script>
+import { friendlyError } from '../services/errors.js'
 import { peekSession, joinSession, normalizeCode, CODE_LEN } from './session.js'
 import { GAMES } from './games/index.js'
 import { pb } from '../pocketbase.js'
@@ -96,10 +97,10 @@ export default {
       } catch (e) {
         const msg = String((e && e.message) || '')
         // « Session introuvable » est le vocabulaire du service, pas celui du
-        // joueur : il a tape 6 lettres, on lui parle de ces 6 lettres.
+        // joueur : il a tapé un code, on lui parle de ce code.
         this.error = msg.includes('introuvable')
-          ? 'Aucune partie avec ce code. Vérifie les 6 lettres.'
-          : msg || 'La partie n\'a pas pu être ouverte.'
+          ? 'Aucune partie avec ce code. Vérifie les 6 caractères.'
+          : friendlyError(e, 'La partie n\'a pas pu être ouverte. Réessaie.')
       } finally {
         this.busy = false
       }
@@ -113,7 +114,7 @@ export default {
         await joinSession(this.codeInput, who)
         this.$emit('joined', this.codeInput)
       } catch (e) {
-        this.error = (e && e.message) || 'Impossible de rejoindre.'
+        this.error = friendlyError(e, 'Impossible de rejoindre. Réessaie.')
       } finally {
         this.busy = false
       }

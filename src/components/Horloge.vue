@@ -437,7 +437,7 @@ export default {
         await resultsService.sendGameVictory(gameData);
         console.log('Victoire Horloge enregistrée !');
       } catch (error) {
-        console.warn('Impossible d\'envoyer vers Firebase:', error.message);
+        console.warn('Victoire non enregistrée :', error.message);
       }
     }
   }

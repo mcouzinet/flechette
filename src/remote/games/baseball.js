@@ -4,7 +4,7 @@
 
    Conventions (shared by every remote game):
    - State is plain JSON (no class instances / Maps) so it round-trips
-     through Firestore. It is fully self-contained (includes `players`).
+     through PocketBase. It is fully self-contained (includes `players`).
    - The ONLY action a reducer handles is THROW (one dart):
         { type: 'THROW', dart: { runs: 0 | 1 | 2 | 3 } }
      A dart already carries how many runs it scored on the inning's target:

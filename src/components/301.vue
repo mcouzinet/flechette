@@ -60,26 +60,27 @@
 
             <!-- Badge joueur actuel -->
             <div v-if="currentPlayerIndex === index && !gameFinished"
-              class="absolute -top-2.5 right-2 xl:-top-3 xl:right-3 px-2 py-0.5 xl:px-2.5 rounded-full text-[11px] xl:text-[13px]"
+              class="absolute -top-2.5 right-2 xl:-top-3 xl:right-3 px-2 py-0.5 xl:px-2.5 rounded-full text-[13px]"
               style="font-family: var(--font-hand); font-weight: 700; background: var(--chalk-gold); color: var(--chalk-bg)">
               &Agrave; JOUER
             </div>
 
             <!-- Badge gagnant -->
             <div v-if="player.winner"
-              class="absolute -top-2.5 right-2 xl:-top-3 xl:right-3 px-2 py-0.5 xl:px-2.5 rounded-full text-[11px] xl:text-[13px]"
+              class="absolute -top-2.5 right-2 xl:-top-3 xl:right-3 px-2 py-0.5 xl:px-2.5 rounded-full text-[13px]"
               style="font-family: var(--font-hand); font-weight: 700; background: var(--chalk-green); color: var(--chalk-bg)">
               GAGNANT
             </div>
 
             <!-- Mobile: layout horizontal compact -->
             <div class="flex items-center gap-3 xl:block xl:text-center">
-              <h3 class="text-base xl:text-[26px] xl:mb-3 shrink-0" style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-cream)">
+              <h3 class="text-lg xl:text-[26px] xl:mb-3 shrink-0" style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-cream)">
                 {{ player.name }}
               </h3>
 
               <div class="shrink-0 xl:mb-3">
-                <div class="text-2xl xl:text-[56px] leading-none xl:mb-1 transition-all duration-300"
+                <div class="xl:text-[56px] leading-none xl:mb-1 transition-all duration-300"
+                  :class="currentPlayerIndex === index && !gameFinished ? 'text-5xl' : 'text-3xl'"
                   :style="{
                     fontFamily: 'var(--font-display)',
                     color: player.score <= 0 ? 'var(--chalk-green)'
@@ -538,7 +539,7 @@ export default {
         await resultsService.sendGameVictory(gameData);
         console.log('Victoire 301 enregistrée !');
       } catch (error) {
-        console.warn('Impossible d\'envoyer vers Firebase:', error.message);
+        console.warn('Victoire non enregistrée :', error.message);
       }
     }
   }

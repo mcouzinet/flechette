@@ -433,7 +433,7 @@ export default {
         const gameData = resultsService.prepareGameData(winner, this.gamePlayers, this.history, 'Bobs27');
         await resultsService.sendGameVictory(gameData);
       } catch (error) {
-        console.warn('Impossible d\'envoyer vers Firebase:', error.message);
+        console.warn('Victoire non enregistrée :', error.message);
       }
     }
   }

@@ -39,6 +39,7 @@
 
 <script>
 import { requestCode, verifyCode, signInWithProvider, listProviders } from '../services/account.js'
+import { friendlyError } from '../services/errors.js'
 
 export default {
   name: 'Connexion',
@@ -61,7 +62,7 @@ export default {
       this.error = ''
       signInWithProvider(p)
         .then((u) => { if (u) this.$emit('connected', u) })
-        .catch((e) => { console.error('Connexion ' + p + ' :', e); this.error = 'La connexion a échoué. Réessaie ou passe par l\'email.' })
+        .catch((e) => { console.error('Connexion ' + p + ' :', e); this.error = friendlyError(e, 'La connexion a échoué. Réessaie ou passe par l\'email.') })
         .finally(() => { this.busy = false })
     },
     async sendCode() {
@@ -73,7 +74,7 @@ export default {
         this.code = ''
       } catch (e) {
         console.error('Envoi du code :', e)
-        this.error = 'Erreur lors de l\'envoi. Vérifie l\'adresse email.'
+        this.error = friendlyError(e, e && e.status === 400 ? 'Adresse email invalide. Vérifie-la.' : 'Le code n\'a pas pu partir. Réessaie dans un instant.')
       } finally {
         this.busy = false
       }
@@ -86,7 +87,7 @@ export default {
         if (u) this.$emit('connected', u)
       } catch (e) {
         console.error('Vérification du code :', e)
-        this.error = 'Code invalide ou expiré.'
+        this.error = friendlyError(e, 'Code invalide ou expiré.')
       } finally {
         this.busy = false
       }

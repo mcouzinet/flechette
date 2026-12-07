@@ -78,6 +78,16 @@ run('session.js sur PocketBase', () => {
     expect(seen.at(-1)).toBe(1)
   })
 
+  it("une partie ne revient pas à une ancienne manche, l'hôte est figé", async () => {
+    const { pb } = await import('../pocketbase.js')
+    const code = await S.createSession({ gameId: 'cricket', players, hostName: 'Alice' })
+    await S.resetGame(code)
+    const id = code.toLowerCase()
+    await expect(pb.collection('sessions').update(id, { epoch: 0 })).rejects.toMatchObject({ status: 404 })
+    await expect(pb.collection('sessions').update(id, { hostName: 'Mallory' })).rejects.toMatchObject({ status: 404 })
+    await S.joinSession(code, 'Bob') // la présence reste libre
+  })
+
   it('deux appareils qui tirent en même temps : aucun tir perdu, aucun doublon', async () => {
     const code = await S.createSession({ gameId: 'cricket', players })
     await Promise.all(Array.from({ length: 6 }, (_, i) => S.throwDart(code, MARK(i % 2 ? 'a' : 'b', i % 7))))

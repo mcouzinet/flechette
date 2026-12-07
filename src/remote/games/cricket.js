@@ -4,7 +4,7 @@
 
    Conventions (shared by every remote game):
    - State is plain JSON (no class instances / Maps) so it round-trips
-     through Firestore. It is fully self-contained (includes `players`).
+     through PocketBase. It is fully self-contained (includes `players`).
    - The ONLY action a reducer handles is THROW (one mark):
         { type: 'THROW', dart: { player, zone } }  // zone = index 0..6
      Le Cricket de cette app se joue en CLIC LIBRE, comme la version locale :

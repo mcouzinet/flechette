@@ -19,7 +19,7 @@
 
    Conventions shared by every remote game:
    - State is plain JSON (no class instances / Maps) so it round-trips
-     through Firestore. It is fully self-contained (includes `players`).
+     through PocketBase. It is fully self-contained (includes `players`).
    - The ONLY action handled is THROW (one dart). UNDO / RESET are NOT
      handled here: the session keeps the action log and recomputes
      state = actions.reduce(reducer, initial), so the reducer must be

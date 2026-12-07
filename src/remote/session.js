@@ -26,7 +26,7 @@ import { isValidDart } from './dart.js'
 
 // alphabet sans ambiguïté (ni O/0 ni I/1)
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-export const CODE_LEN = 6 // 31^6 ≈ 887M codes : l'énumération à l'aveugle est impraticable
+export const CODE_LEN = 6 // 32^6 ≈ 1,07 milliard de codes : l'énumération à l'aveugle est impraticable
 
 export function generateCode() {
   let code = ''

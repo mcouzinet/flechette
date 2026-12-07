@@ -34,7 +34,8 @@
             <div></div>
             <div v-for="(participant, pi) in participants" :key="'mh'+participant.id" class="text-center pb-2">
               <span class="w-[9px] h-[9px] rounded-full inline-block mb-1" :style="{ background: teamColors[pi % teamColors.length], boxShadow: `0 0 6px ${teamColors[pi % teamColors.length]}66` }"></span>
-              <div class="text-sm md:text-lg leading-tight ck-name-m" style="font-family: var(--font-hand); font-weight: 600">{{ participant.name }}</div>
+              <div class="text-lg leading-tight ck-name-m rounded-md px-0.5" style="font-family: var(--font-hand); font-weight: 600"
+                :style="lastParticipantId === participant.id ? { color: 'var(--chalk-bg)', background: 'var(--chalk-gold)' } : null">{{ participant.name }}</div>
             </div>
 
             <!-- Lignes par zone -->
@@ -50,9 +51,9 @@
                 <div class="transition-opacity duration-500" :style="{ opacity: isZoneClosed(zi) ? 0.25 : 1 }">
                   <span v-if="participant.state[zi] === 0" class="w-[6px] h-[6px] rounded-full opacity-70" style="background: var(--chalk-line)"></span>
                   <span v-else class="relative inline-block w-[38px] h-[38px]">
-                    <span v-if="participant.state[zi] >= 1 || participant.state[zi] >= closedThreshold(zi)" class="absolute left-1/2 top-1/2 w-[3px] h-[62%] rounded-[4px] -translate-x-1/2 -translate-y-1/2 rotate-[46deg]"
+                    <span v-if="participant.state[zi] >= 1 || participant.state[zi] >= closedThreshold(zi)" class="absolute left-1/2 top-1/2 w-[4px] h-[62%] rounded-[4px] -translate-x-1/2 -translate-y-1/2 rotate-[46deg]"
                       :style="{ background: teamColors[pi % teamColors.length], boxShadow: `0 0 1.5px ${teamColors[pi % teamColors.length]}`, opacity: 0.92 }"></span>
-                    <span v-if="participant.state[zi] >= 2 || participant.state[zi] >= closedThreshold(zi)" class="absolute left-1/2 top-1/2 w-[3px] h-[62%] rounded-[4px] -translate-x-1/2 -translate-y-1/2 -rotate-[46deg]"
+                    <span v-if="participant.state[zi] >= 2 || participant.state[zi] >= closedThreshold(zi)" class="absolute left-1/2 top-1/2 w-[4px] h-[62%] rounded-[4px] -translate-x-1/2 -translate-y-1/2 -rotate-[46deg]"
                       :style="{ background: teamColors[pi % teamColors.length], boxShadow: `0 0 1.5px ${teamColors[pi % teamColors.length]}`, opacity: 0.92 }"></span>
                     <span v-if="participant.state[zi] >= closedThreshold(zi)" class="absolute rounded-full"
                       :style="{ inset: '9%', border: `2.5px solid ${teamColors[pi % teamColors.length]}`, opacity: 0.9 }"></span>
@@ -81,7 +82,8 @@
             <template v-for="(participant, pi) in participants" :key="participant.id">
               <div class="flex items-center gap-3 py-2 px-1" style="border-top: 1.5px dashed var(--chalk-line2)">
                 <span class="w-[11px] h-[11px] rounded-full flex-none" :style="{ background: teamColors[pi % teamColors.length], boxShadow: `0 0 8px ${teamColors[pi % teamColors.length]}66` }"></span>
-                <span class="text-[24px] leading-none" style="font-family: var(--font-hand); font-weight: 600">{{ participant.name }}</span>
+                <span class="text-[24px] leading-none rounded-md px-1" style="font-family: var(--font-hand); font-weight: 600"
+                  :style="lastParticipantId === participant.id ? { color: 'var(--chalk-bg)', background: 'var(--chalk-gold)' } : null">{{ participant.name }}</span>
               </div>
               <button v-for="(_, zi) in zones" :key="zi"
                 @click="score(participant.id, zi)"
@@ -286,6 +288,12 @@ export default {
     totalZones() {
       return this.zones.length;
     },
+    // Le dernier joueur noté est surligné : une touche notée dans la mauvaise
+    // colonne se voit tout de suite.
+    lastParticipantId() {
+      const last = this.history[this.history.length - 1];
+      return last ? last.participant.id : null;
+    },
     // La barre du pouce nomme le coup qu'elle defait.
     lastLabel() {
       const last = this.history[this.history.length - 1];
@@ -475,7 +483,7 @@ export default {
         const gameData = resultsService.prepareGameData(winner, this.participants, this.history, 'Cricket');
         await resultsService.sendGameVictory(gameData);
       } catch (error) {
-        console.warn('Impossible d\'envoyer vers Firebase:', error.message);
+        console.warn('Victoire non enregistrée :', error.message);
       }
     }
   }

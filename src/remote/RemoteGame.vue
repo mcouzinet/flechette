@@ -177,7 +177,7 @@ export default {
     // Single replay of the action log yields BOTH the authoritative state and the
     // history (was two separate O(n) replays per snapshot). It also overlays the
     // OPTIMISTIC dart we just threw, until the snapshot confirms it — so remote
-    // play feels instant despite the Firestore transaction round-trip.
+    // play feels instant despite the server round-trip.
     derived() {
       if (!this.session || !this.game) return { state: null, history: [] }
       const g = this.game

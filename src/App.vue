@@ -11,7 +11,9 @@
 
     <!-- Connexion obligatoire : tant qu'il n'y a pas de compte, cet ecran
          remplace tout le reste. Un lien de partie (?partie=) est rejoue apres. -->
-    <div v-if="screen === 'boot'" class="flex-1"></div>
+    <div v-if="screen === 'boot'" class="flex-1 grid place-items-center">
+      <span class="boot-wait" role="status" aria-label="Chargement">&hellip;</span>
+    </div>
     <div v-else-if="screen === 'login'" class="relative flex-1 overflow-y-auto z-10">
       <Connexion :invited="!!joinCode" @connected="onConnected" />
     </div>
@@ -69,6 +71,7 @@
               style="color: var(--chalk-cream); font-family: var(--font-hand); font-weight: 600; font-size: 24px; -webkit-appearance: none" />
             <button @click="addPlayer" class="chalk-btn" style="color: var(--chalk-green)">noter</button>
           </div>
+          <p v-if="playerError" role="alert" class="m-0 text-lg" style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-red)">{{ playerError }}</p>
         </div>
 
         <!-- Grille des jeux -->
@@ -207,7 +210,7 @@ const mayHaveAccount = () => {
 };
 
 // Lazy-load each game screen: the home bundle no longer ships the 10 games, the
-// whole remote stack, or Firestore — they download on demand when opened.
+// whole remote stack, or PocketBase — they download on demand when opened.
 const game = (loader) => defineAsyncComponent({ loader, loadingComponent: GameLoading, errorComponent: GameLoadError, delay: 150, timeout: 15000 });
 
 export default {
@@ -302,6 +305,7 @@ export default {
       resuming: false,
       players: [],
       newPlayerName: '',
+      playerError: '',
       nextPlayerId: 1
     };
   },
@@ -350,6 +354,7 @@ export default {
     }
   },
   watch: {
+    newPlayerName() { this.playerError = ''; },
     // De retour a l'accueil : la partie quittee (ou gagnee) se relit.
     currentComponent(c) {
       if (!c) { this.savedGame = readSavedGame(); this.resuming = false; }
@@ -361,7 +366,7 @@ export default {
       this.remoteError = '';
     },
     // Les reducteurs distants sont purs (aucun réseau) : les charger juste
-    // pour lire min/maxPlayers ne tire pas Firestore sur l'accueil.
+    // pour lire min/maxPlayers ne tire pas PocketBase sur l'accueil.
     async remotePlay(on) {
       this.remoteError = '';
       if (!on || this.remoteMeta) return;
@@ -549,8 +554,15 @@ export default {
       }
     },
     addPlayer() {
-      if (!this.newPlayerName.trim()) return;
-      
+      const name = this.newPlayerName.trim();
+      if (!name) return;
+      // Les jeux retrouvent parfois un joueur par son nom : deux « Max » se mélangeraient.
+      if (this.players.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) {
+        this.playerError = `${name} est déjà sur la feuille. Ajoute une initiale.`;
+        return;
+      }
+      this.playerError = '';
+
       const newPlayer = {
         id: this.nextPlayerId++,
         name: this.newPlayerName.trim()
@@ -651,6 +663,9 @@ export default {
   white-space: nowrap;
 }
 
+/* Attente du démarrage : rien les 400 premières ms (le cas courant), puis des points à la craie. */
+.boot-wait { font-family: var(--font-display); font-size: 48px; color: var(--chalk-faint2); opacity: 0; animation: boot-in .3s ease .4s forwards; }
+@keyframes boot-in { to { opacity: 1; } }
 /* Hide the desktop-only fullscreen toggle in app/standalone mode (requestFullscreen is a no-op in a native WebView). */
 .is-standalone .btn-fullscreen, .is-native .btn-fullscreen { display: none !important; }
 

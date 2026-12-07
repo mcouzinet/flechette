@@ -1,5 +1,5 @@
 /* Dart validation for the session trust boundary — kept in its own pure module
-   so it can be unit-tested without pulling in Firebase.
+   so it can be unit-tested without pulling in PocketBase.
    A dart is {miss:true} or {n:1..20|25, mult:1|2|3} (no triple-bull). */
 export function isValidDart(dart) {
   if (!dart || typeof dart !== 'object') return false

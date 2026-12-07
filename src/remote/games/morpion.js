@@ -4,7 +4,7 @@
 
    Conventions (shared by every remote game):
    - State is plain JSON (no class instances / Maps) so it round-trips
-     through Firestore. It is fully self-contained (includes `players`).
+     through PocketBase. It is fully self-contained (includes `players`).
    - The ONLY action a reducer handles is THROW (one dart). For Morpion a
      dart claims a board cell:
         { type: 'THROW', dart: { cell: 0..8 } }
