@@ -6,13 +6,8 @@
         <h1 class="cx-title">STONK</h1>
       </div>
       <p class="cx-hook">Lance tes fléchettes, Stonk compte les points.</p>
-      <p v-if="lead" class="cx-lead">{{ lead }}</p>
+      <p v-if="invited" class="cx-lead">Connecte-toi pour rejoindre la partie.</p>
       <p v-if="!invited" class="cx-about">Le tableau de score gratuit pour jouer entre amis : Cricket, 301, 501, Killer et d'autres jeux, autour de la même cible ou chacun chez soi.</p>
-
-      <template v-if="trial">
-        <button class="cx-go cx-try" @click="$emit('guest')">Jouer sans compte</button>
-        <p class="cx-or">ou connecte-toi pour garder tes scores</p>
-      </template>
 
       <!-- Fournisseurs configurés sur le serveur seulement (lus dans auth-methods). -->
       <div v-if="providers.length" class="cx-providers">
@@ -59,7 +54,7 @@
         <h2>Pourquoi un compte ?</h2>
         <dl class="cx-why">
           <dt>Garder tes scores</dt>
-          <dd>Tes victoires sont enregistrées et tu les retrouves sur tous tes appareils. Celle de ta partie sans compte s'y ajoute.</dd>
+          <dd>Tes victoires sont enregistrées et tu les retrouves sur tous tes appareils.</dd>
           <dt>Jouer à distance</dt>
           <dd>Tu envoies un lien, et chacun note ses fléchettes sur son téléphone. Tout le monde voit le même tableau.</dd>
           <dt>Et mon adresse email ?</dt>
@@ -85,12 +80,8 @@ import { PAGES } from '../../scripts/seo.js'
 
 export default {
   name: 'Connexion',
-  props: {
-    invited: { type: Boolean, default: false },
-    trial: { type: Boolean, default: false }, // une première partie sans compte est encore possible
-    played: { type: Boolean, default: false }, // des victoires attendent dans ce navigateur
-  },
-  emits: ['connected', 'guest'],
+  props: { invited: { type: Boolean, default: false } },
+  emits: ['connected'],
   data() {
     return {
       PAGES,
@@ -98,13 +89,6 @@ export default {
       LABELS: { google: 'Continuer avec Google', discord: 'Continuer avec Discord', apple: ' Continuer avec Apple' },
       providers: [], email: '', code: '', otpId: null, busy: false, error: '',
     }
-  },
-  computed: {
-    lead() {
-      if (this.invited) return 'Connecte-toi pour rejoindre la partie.'
-      if (this.played) return 'Ta partie est gardée sur cet appareil. Connecte-toi pour l\'ajouter à tes scores et continuer à jouer.'
-      return ''
-    },
   },
   async mounted() {
     this.providers = await listProviders()
@@ -202,7 +186,6 @@ export default {
   min-height: 52px; border: 2px solid var(--chalk-red); border-radius: 16px; background: transparent; cursor: pointer;
   color: var(--chalk-red); font-family: var(--font-hand); font-weight: 600; font-size: 26px;
 }
-.cx-try { border-color: var(--chalk-green); color: var(--chalk-green); }
 .cx-link { min-height: 44px; background: transparent; border: none; cursor: pointer; font-family: var(--font-hand); font-size: 16px; color: var(--chalk-faint2); }
 .cx-error { margin: 0; text-align: center; font-family: var(--font-hand); font-weight: 600; font-size: 18px; color: var(--chalk-red); }
 </style>
