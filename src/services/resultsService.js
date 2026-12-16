@@ -20,6 +20,14 @@ function mayHaveAccount() {
 const newResultId = () => Array.from(crypto.getRandomValues(new Uint8Array(15)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('')
 const isDuplicate = (e) => e && e.status === 400 && e.response?.data?.id?.code === 'validation_not_unique'
 
+// Moment où la partie a été jouée. `created` est la date d'enregistrement : pour
+// une victoire importée, la vraie date est ailleurs.
+export function playedAt(r) {
+  if (r.extra?.date) return r.extra.date
+  if (r.created && (!r.date || r.created.startsWith(r.date))) return r.created.replace(' ', 'T')
+  return r.date || ''
+}
+
 class ResultsService {
   async sendGameVictory(gameData) {
     gameData = { ...gameData, id: gameData.id || newResultId() }
@@ -152,6 +160,24 @@ class ResultsService {
       console.error('Erreur lecture des résultats :', error)
       return []
     }
+  }
+
+  /** Vrai si le compte figure dans `admins`. Simple affichage : c'est la règle
+   *  du serveur qui décide de ce qu'un compte peut lire. */
+  async isAdmin() {
+    if (!mayHaveAccount()) return false
+    try {
+      const { pb } = await import('../pocketbase.js')
+      return (await pb.collection('admins').getList(1, 1)).totalItems > 0
+    } catch {
+      return false
+    }
+  }
+
+  /** Les victoires de tous les comptes (le serveur n'en rend que les siennes à un non-admin). */
+  async getAllResults() {
+    const { pb } = await import('../pocketbase.js')
+    return pb.collection('game_results').getFullList({ sort: '-created' })
   }
 
   prepareGameData(winner, participants, history, gameType) {

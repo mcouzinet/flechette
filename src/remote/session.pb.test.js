@@ -88,6 +88,27 @@ run('session.js sur PocketBase', () => {
     await S.joinSession(code, 'Bob') // la présence reste libre
   })
 
+  it('seul un compte de `admins` lit les victoires des autres, et nul ne s\'y ajoute', async () => {
+    const { default: PocketBase } = await import('pocketbase')
+    const admin = new PocketBase(URL)
+    await admin.collection('_superusers').authWithPassword('test@example.com', 'motdepasse-de-test')
+    const account = async (n) => {
+      const password = 'motdepasse-de-test'
+      const u = await admin.collection('users').create({ email: `${n}-${Date.now()}@example.com`, password, passwordConfirm: password })
+      return { id: u.id, pb: await admin.collection('users').impersonate(u.id, 3600) }
+    }
+    const boss = await account('boss'), ami = await account('ami')
+    await ami.pb.collection('game_results').create({ jeu: 'Cricket', user: ami.id, joueurs: ['Dim'], vainqueur: 'Dim' })
+    const seen = async (a) => (await a.pb.collection('game_results').getFullList()).filter((r) => r.user === ami.id).length
+    expect(await seen(boss)).toBe(0)
+    await expect(boss.pb.collection('admins').create({ user: boss.id })).rejects.toMatchObject({ status: 403 })
+    await admin.collection('admins').create({ user: boss.id })
+    expect(await seen(boss)).toBe(1)
+    expect(await seen(ami)).toBe(1)
+    expect((await ami.pb.collection('admins').getList(1, 1)).totalItems).toBe(0)
+    expect((await new PocketBase(URL).collection('game_results').getFullList())).toHaveLength(0)
+  })
+
   it('deux appareils qui tirent en même temps : aucun tir perdu, aucun doublon', async () => {
     const code = await S.createSession({ gameId: 'cricket', players })
     await Promise.all(Array.from({ length: 6 }, (_, i) => S.throwDart(code, MARK(i % 2 ? 'a' : 'b', i % 7))))

@@ -27,6 +27,13 @@
         <button @click="$emit('login')" class="chalk-btn" style="color: var(--chalk-gold)">Se connecter</button>
       </div>
 
+      <!-- Reserve aux comptes de la collection `admins`. -->
+      <div v-if="admin" class="flex flex-wrap gap-2 mb-4 justify-center">
+        <button @click="setAll(false)" :aria-pressed="!all" :class="all ? 'chalk-filter' : 'chalk-filter-active'">Mes parties</button>
+        <button @click="setAll(true)" :aria-pressed="all" :class="all ? 'chalk-filter-active' : 'chalk-filter'">Toutes les parties</button>
+      </div>
+      <p v-if="error" role="alert" class="text-center text-lg mb-4" style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-red)">{{ error }}</p>
+
       <!-- Filtres -->
       <div v-if="availableGames.length > 1" class="flex flex-wrap gap-2 mb-6 justify-center">
         <button
@@ -95,7 +102,7 @@
               </div>
               <div>
                 <div class="text-sm" style="color: var(--chalk-faint)">{{ result.totalMoves }} coups</div>
-                <div class="text-xs" style="color: var(--chalk-faint2)">{{ result.date }}</div>
+                <div class="text-xs" style="color: var(--chalk-faint2)">{{ when(result) }}</div>
               </div>
             </div>
           </div>
@@ -103,7 +110,7 @@
       </div>
 
       <!-- État vide -->
-      <div v-if="!loading && filteredResults.length === 0" class="text-center py-16">
+      <div v-if="!loading && !error && filteredResults.length === 0" class="text-center py-16">
         <div class="text-6xl mb-4" style="opacity: 0.15"></div>
         <div class="text-lg xl:text-3xl" style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-faint)">Aucune partie enregistrée</div>
         <div class="text-sm xl:text-xl mt-2" style="font-family: var(--font-hand); color: var(--chalk-faint2)">Jouez une partie pour voir les résultats ici</div>
@@ -118,7 +125,8 @@
 </template>
 
 <script>
-import resultsService from '../services/resultsService.js'
+import resultsService, { playedAt } from '../services/resultsService.js'
+import { friendlyError } from '../services/errors.js'
 import { currentUser, onUserChange } from '../services/account.js'
 
 export default {
@@ -129,14 +137,19 @@ export default {
       results: [],
       filter: null,
       loading: false,
+      admin: false,
+      all: false, // toutes les parties, et plus seulement celles du compte
+      error: '',
       user: currentUser()
     }
   },
   mounted() {
     this._unsubAuth = onUserChange((user) => {
       this.user = user
+      this.checkAdmin()
       this.loadResults()
     })
+    this.checkAdmin()
     this.loadResults()
   },
   beforeUnmount() {
@@ -177,17 +190,44 @@ export default {
         vainqueur: v.winner,
         scoreVainqueur: v.score,
         totalMoves: v.totalMoves,
-        date: (v.date || '').split('T')[0],
+        date: v.date || '',
         _local: true
       }))
     },
 
+    async checkAdmin() {
+      this.admin = !!this.user && await resultsService.isAdmin()
+      if (!this.admin && this.all) this.setAll(false)
+    },
+    setAll(all) {
+      if (this.all === all) return
+      this.all = all
+      this.filter = null
+      this.loadResults()
+    },
     async loadResults() {
+      const all = this.all
+      const run = this._run = (this._run || 0) + 1 // un changement de vue périme la lecture en cours
       this.loading = true
-      const local = this.localResults()
-      const distant = this.user ? await resultsService.getGameResults(100) : []
-      this.results = [...distant, ...local].sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+      this.error = ''
+      let distant = []
+      try {
+        if (this.user) distant = all ? await resultsService.getAllResults() : await resultsService.getGameResults(100)
+      } catch (e) {
+        console.error('Lecture de toutes les parties :', e)
+        if (run === this._run) this.error = friendlyError(e, 'Les parties n\'ont pas pu être lues. Réessaie.')
+      }
+      if (run !== this._run) return
+      this.results = [...distant, ...this.localResults()].sort((a, b) => playedAt(b).localeCompare(playedAt(a)))
       this.loading = false
+    },
+    when(r) {
+      const at = playedAt(r)
+      if (!at) return ''
+      const day = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }
+      // Date seule (anciennes parties) : pas d'heure à inventer.
+      if (!at.includes('T')) return new Date(at + 'T12:00').toLocaleDateString('fr-FR', day)
+      return new Date(at).toLocaleString('fr-FR', { ...day, hour: '2-digit', minute: '2-digit' })
     },
     gameColor(game) {
       const colors = {
