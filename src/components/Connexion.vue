@@ -5,8 +5,9 @@
         <div class="chalk-target w-9 h-9"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="currentColor" opacity=".25"/><circle cx="20" cy="20" r="13" fill="var(--chalk-bg, #142019)"/><circle cx="20" cy="20" r="8" fill="currentColor" opacity=".25"/><circle cx="20" cy="20" r="3" fill="currentColor"/></svg></div>
         <h1 class="cx-title">STONK</h1>
       </div>
-      <p class="cx-lead">{{ lead }}</p>
-      <p v-if="!invited" class="cx-about">Le tableau de score pour tes parties de fléchettes : Cricket, 301, 501, Killer et d'autres jeux, sur place ou à distance. C'est gratuit.</p>
+      <p class="cx-hook">Lance tes fléchettes, Stonk compte les points.</p>
+      <p v-if="lead" class="cx-lead">{{ lead }}</p>
+      <p v-if="!invited" class="cx-about">Le tableau de score gratuit pour jouer entre amis : Cricket, 301, 501, Killer et d'autres jeux, autour de la même cible ou chacun chez soi.</p>
 
       <template v-if="trial">
         <button class="cx-go cx-try" @click="$emit('guest')">Jouer sans compte</button>
@@ -102,7 +103,7 @@ export default {
     lead() {
       if (this.invited) return 'Connecte-toi pour rejoindre la partie.'
       if (this.played) return 'Ta partie est gardée sur cet appareil. Connecte-toi pour l\'ajouter à tes scores et continuer à jouer.'
-      return this.trial ? 'Ta première partie se joue sans compte.' : 'Connecte-toi pour jouer. Tes scores te suivent partout.'
+      return ''
     },
   },
   async mounted() {
@@ -158,8 +159,9 @@ export default {
 .cx-card { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 14px; color: var(--chalk-cream); }
 .cx-brand { display: flex; align-items: center; gap: 12px; }
 .cx-title { font-family: var(--font-display); font-size: 40px; letter-spacing: 2px; margin: 0; text-shadow: 0 1px 0 rgba(0,0,0,.3); }
-.cx-lead { font-family: var(--font-hand); font-weight: 600; font-size: 21px; color: var(--chalk-gold); margin: 0 0 8px; line-height: 1.25; }
-.cx-about { margin: -8px 0 8px; font-size: 16px; line-height: 1.5; color: var(--chalk-faint); }
+.cx-hook { margin: 4px 0 8px; font-family: var(--font-hand); font-weight: 700; font-size: 34px; line-height: 1.1; color: var(--chalk-gold); text-wrap: balance; }
+.cx-lead { font-family: var(--font-hand); font-weight: 600; font-size: 21px; color: var(--chalk-cream); margin: 0 0 8px; line-height: 1.25; }
+.cx-about { margin: 0 0 8px; font-size: 16px; line-height: 1.5; color: var(--chalk-faint); }
 .cx-help { margin: 0; font-size: 15px; line-height: 1.5; color: var(--chalk-faint); }
 .cx-help a, .cx-games a { color: var(--chalk-gold); text-decoration: underline; text-underline-offset: 3px; }
 .cx-more { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 48px; color: var(--chalk-cream); font-size: 16px; line-height: 1.5; }
