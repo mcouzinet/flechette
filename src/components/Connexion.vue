@@ -17,17 +17,17 @@
       </div>
 
       <div v-if="!otpId" class="cx-pane">
-        <label for="cx-email" class="sr-only">Ton adresse email</label>
-        <input id="cx-email" v-model="email" type="email" placeholder="ton adresse email" @keyup.enter="sendCode"
+        <label for="cx-email" class="cx-label">Entre ton email pour jouer</label>
+        <input id="cx-email" ref="email" v-model="email" type="email" placeholder="prenom@exemple.fr" @keyup.enter="sendCode"
           autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="email" enterkeyhint="send" class="cx-input" />
-        <button class="cx-go" :disabled="!email.trim() || busy" @click="sendCode">
-          {{ busy ? 'Envoi en cours…' : 'Recevoir un code' }}</button>
+        <button class="cx-go" :disabled="busy" @click="sendCode">
+          {{ busy ? 'Envoi en cours…' : 'Recevoir mon code' }}</button>
       </div>
 
       <div v-else class="cx-pane">
         <p class="cx-note">Code envoyé à {{ email }}.</p>
-        <label for="cx-code" class="sr-only">Code reçu par email</label>
-        <input id="cx-code" v-model="code" placeholder="code à 6 chiffres" @keyup.enter="checkCode"
+        <label for="cx-code" class="cx-label">Entre le code à 6 chiffres</label>
+        <input id="cx-code" v-model="code" placeholder="000000" @keyup.enter="checkCode"
           inputmode="numeric" autocomplete="one-time-code" maxlength="6" enterkeyhint="go" class="cx-input cx-code" />
         <button class="cx-go" :disabled="code.trim().length < 6 || busy" @click="checkCode">
           {{ busy ? 'Vérification…' : 'Se connecter' }}</button>
@@ -105,7 +105,12 @@ export default {
         .finally(() => { this.busy = false })
     },
     async sendCode() {
-      if (!this.email.trim()) return
+      // Le bouton reste vif même sans adresse : il amène alors au champ.
+      if (!this.email.trim()) {
+        this.error = 'Écris d\'abord ton adresse email.'
+        this.$refs.email.focus()
+        return
+      }
       this.busy = true
       this.error = ''
       try {
@@ -176,16 +181,22 @@ export default {
 .cx-btn:disabled, .cx-go:disabled { opacity: 0.4; }
 .cx-or { text-align: center; margin: 4px 0 0; font-family: var(--font-hand); font-weight: 600; font-size: 17px; color: var(--chalk-faint2); }
 .cx-pane { display: flex; flex-direction: column; gap: 12px; }
+.cx-label { font-family: var(--font-hand); font-weight: 700; font-size: 24px; line-height: 1.2; color: var(--chalk-cream); }
 .cx-input {
-  min-height: 48px; background: transparent; border: none; border-bottom: 2px solid var(--chalk-line); border-radius: 0;
-  padding: 8px 4px; color: var(--chalk-cream); font-family: var(--font-ui); font-size: 17px; -webkit-appearance: none;
+  width: 100%; min-height: 58px; padding: 8px 18px; border: 2px solid var(--chalk-cream); border-radius: 16px;
+  background: rgba(241,230,203,.08); color: var(--chalk-cream); font-family: var(--font-ui); font-size: 18px; -webkit-appearance: none;
 }
+.cx-input::placeholder { color: var(--chalk-faint2); }
+.cx-input:focus { outline: none; border-color: var(--chalk-gold); box-shadow: 0 0 0 3px rgba(236,198,106,.28); }
 .cx-code { text-align: center; font-family: var(--font-display); font-size: 28px; letter-spacing: 0.4em; color: var(--chalk-gold); }
 .cx-note { margin: 0; text-align: center; font-family: var(--font-hand); font-weight: 600; font-size: 17px; color: var(--chalk-faint); }
 .cx-go {
-  min-height: 52px; border: 2px solid var(--chalk-red); border-radius: 16px; background: transparent; cursor: pointer;
-  color: var(--chalk-red); font-family: var(--font-hand); font-weight: 600; font-size: 26px;
+  min-height: 60px; border: none; border-radius: 16px; background: var(--chalk-red); cursor: pointer;
+  color: var(--chalk-bg); font-family: var(--font-hand); font-weight: 700; font-size: 28px; transition: background-color .15s;
 }
+.cx-go:hover:not(:disabled) { background: #f6a48b; }
+.cx-go:active:not(:disabled) { background: #e07a5e; }
+.cx-go:focus-visible { outline: 3px solid var(--chalk-cream); outline-offset: 3px; }
 .cx-link { min-height: 44px; background: transparent; border: none; cursor: pointer; font-family: var(--font-hand); font-size: 16px; color: var(--chalk-faint2); }
 .cx-error { margin: 0; text-align: center; font-family: var(--font-hand); font-weight: 600; font-size: 18px; color: var(--chalk-red); }
 </style>
