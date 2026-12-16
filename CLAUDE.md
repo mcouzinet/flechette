@@ -77,6 +77,12 @@ src/
 - **Composants partages** : Utiliser GameHeader, GameModals, HistoryPanel + les mixins pour tout nouveau jeu
 - **Alias** : `@` pointe vers `./src` (configure dans vite.config.js)
 
+## Referencement (Google)
+
+- `scripts/seo.js` (plugin Vite) ecrit au build `/regles/`, une page par jeu, `sitemap.xml` et `robots.txt`. Les textes de regles viennent de `src/rules.js` : modifier une regle met a jour l'app et la page publique.
+- Nouveau jeu : ajouter son entree dans `PAGES` (`scripts/seo.js`), sinon `scripts/seo.test.js` echoue.
+- Titre, description et image de partage (`public/partage.png`) de l'accueil : `index.html`.
+
 ## Variables d'environnement
 
 ```

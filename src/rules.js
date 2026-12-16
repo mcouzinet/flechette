@@ -26,7 +26,7 @@ export const RULES = {
     { label: 'But du jeu :', text: 'Partir d\'un score (301, 501...) et atteindre exactement zéro.' },
     { label: 'Tour de jeu :', text: 'Chaque joueur lance 3 fléchettes par tour. Le score touché est soustrait du total.' },
     { label: 'Multiplicateurs :', text: 'Simple = valeur, Double = x2, Triple = x3. La bulle vaut 25 (simple) ou 50 (double).' },
-    { label: 'Score invalide :', text: 'Si le score dépasse le restant, le round est annulé et les 3 fléchettes comptent comme manquées.' },
+    { label: 'Score invalide :', text: 'Si le score dépasse le restant, la volée est annulée : le joueur revient à son score du début de volée et passe la main.' },
     { label: 'Victoire :', text: 'Le premier joueur à atteindre exactement 0 gagne.' },
   ],
   shanghai: [
@@ -72,11 +72,11 @@ export const RULES = {
     { label: 'Cibles :', text: 'Round 1 = Double 1, Round 2 = Double 2... jusqu\'au Round 20 = Double 20, puis Double Bulle.' },
     { label: 'Touche :', text: 'Si tu touches le double, tu gagnes sa valeur (double 5 = +10 points).' },
     { label: 'Manque :', text: 'Si tu manques, tu perds la valeur du double (double 5 = -10 points).' },
-    { label: 'Elimination :', text: 'Si ton score tombe a 0 ou en dessous, tu es elimine.' },
-    { label: 'Victoire :', text: 'Le dernier survivant ou le meilleur score apres 21 rounds gagne.' },
+    { label: 'Élimination :', text: 'Si ton score tombe à 0 ou en dessous, tu es éliminé.' },
+    { label: 'Victoire :', text: 'Le dernier survivant ou le meilleur score après 21 rounds gagne.' },
   ],
   baseball: [
-    { label: 'Le principe :', text: '9 manches, 3 fléchettes par manche. A chaque manche, tu vises le numéro correspondant : manche 1 = tu vises le 1, manche 2 = tu vises le 2, etc.' },
+    { label: 'Le principe :', text: '9 manches, 3 fléchettes par manche. À chaque manche, tu vises le numéro correspondant : manche 1 = tu vises le 1, manche 2 = tu vises le 2, etc.' },
     { label: 'Comment marquer :', text: 'Seul le numéro de la manche compte. Si tu touches la zone simple, tu marques 1 run. La zone double = 2 runs. La zone triple = 3 runs. Tout le reste = 0.' },
     { label: 'Exemple :', text: 'Manche 5, tu lances 3 fléchettes sur le 5. Tu touches un simple et un triple = 4 runs pour cette manche.' },
     { label: 'Le gagnant :', text: 'Après 9 manches, celui qui a le plus de runs au total gagne.' },

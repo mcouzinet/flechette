@@ -6,6 +6,8 @@
         <h1 class="cx-title">STONK</h1>
       </div>
       <p class="cx-lead">{{ invited ? 'Connecte-toi pour rejoindre la partie.' : 'Connecte-toi pour jouer. Tes scores te suivent partout.' }}</p>
+      <p v-if="!invited" class="cx-about">Le tableau de score pour tes parties de fléchettes : Cricket, 301, 501, Killer et d'autres jeux, sur place ou à distance. C'est gratuit.
+        <a v-if="!native" href="/regles/">Voir les règles des 10 jeux</a></p>
 
       <!-- Fournisseurs configurés sur le serveur seulement (lus dans auth-methods). -->
       <div v-if="providers.length" class="cx-providers">
@@ -47,6 +49,7 @@ export default {
   emits: ['connected'],
   data() {
     return {
+      native: !!window.Capacitor?.isNativePlatform?.(), // les pages de règles ne vivent que sur le web
       LABELS: { google: 'Continuer avec Google', discord: 'Continuer avec Discord', apple: ' Continuer avec Apple' },
       providers: [], email: '', code: '', otpId: null, busy: false, error: '',
     }
@@ -105,6 +108,8 @@ export default {
 .cx-brand { display: flex; align-items: center; gap: 12px; }
 .cx-title { font-family: var(--font-display); font-size: 40px; letter-spacing: 2px; margin: 0; text-shadow: 0 1px 0 rgba(0,0,0,.3); }
 .cx-lead { font-family: var(--font-hand); font-weight: 600; font-size: 21px; color: var(--chalk-gold); margin: 0 0 8px; line-height: 1.25; }
+.cx-about { margin: -8px 0 8px; font-size: 16px; line-height: 1.5; color: var(--chalk-faint); }
+.cx-about a { display: inline-block; padding: 10px 0; color: var(--chalk-gold); text-underline-offset: 3px; }
 .cx-providers { display: flex; flex-direction: column; gap: 10px; }
 .cx-btn {
   min-height: 48px; border: 2px solid currentColor; border-radius: 14px; background: transparent; cursor: pointer;
