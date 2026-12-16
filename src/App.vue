@@ -9,13 +9,14 @@
     <!-- Voile sous la status bar (app native) : le contenu qui scrolle passe dessous -->
     <div class="statusbar-shim" aria-hidden="true"></div>
 
-    <!-- Connexion obligatoire : tant qu'il n'y a pas de compte, cet ecran
-         remplace tout le reste. Un lien de partie (?partie=) est rejoue apres. -->
+    <!-- Sans compte, cet ecran remplace tout le reste, sauf pour une premiere
+         partie sur place. Un lien de partie (?partie=) est rejoue apres. -->
     <div v-if="screen === 'boot'" class="flex-1 grid place-items-center">
       <span class="boot-wait" role="status" aria-label="Chargement">&hellip;</span>
     </div>
     <div v-else-if="screen === 'login'" class="relative flex-1 overflow-y-auto z-10">
-      <Connexion :invited="!!joinCode" @connected="onConnected" />
+      <Connexion :invited="remoteView === 'join'" :trial="!joinCode && !trialUsed" :played="trialUsed"
+        @connected="onConnected" @guest="startTrial" />
     </div>
 
     <!-- Page d'accueil -->
@@ -33,7 +34,8 @@
         </div>
         <div class="hidden xl:flex gap-3">
           <button @click="currentComponent = 'Resultats'" class="chalk-btn" style="color: var(--chalk-faint)">les scores ✦</button>
-          <div class="flex items-center gap-3">
+          <button v-if="!user" @click="askLogin" class="chalk-btn" style="color: var(--chalk-gold)">se connecter</button>
+          <div v-else class="flex items-center gap-3">
             <span class="text-lg" style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-gold)">{{ userName }}</span>
             <button @click="logout" class="chalk-btn" style="color: var(--chalk-red)">quitter</button>
           </div>
@@ -166,7 +168,8 @@
         style="border-top: 2px dashed var(--chalk-line)">
         <button @click="currentComponent = 'Resultats'" class="chalk-btn" style="color: var(--chalk-faint)">scores ✦</button>
         <span class="text-lg truncate max-w-[40%]" style="font-family: var(--font-hand); font-weight: 600; color: var(--chalk-gold)">{{ userName }}</span>
-        <button @click="logout" class="chalk-btn" style="color: var(--chalk-red)">quitter</button>
+        <button v-if="!user" @click="askLogin" class="chalk-btn" style="color: var(--chalk-gold)">se connecter</button>
+        <button v-else @click="logout" class="chalk-btn" style="color: var(--chalk-red)">quitter</button>
       </div>
     </div>
 
@@ -182,7 +185,7 @@
 
     <!-- Composant de jeu -->
     <div v-else class="relative flex-1 xl:overflow-hidden z-10">
-      <component :is="currentComponent" :players="players" :resume="resuming" @exit="currentComponent = null" />
+      <component :is="currentComponent" :players="players" :resume="resuming" @exit="currentComponent = null" @login="askLogin" />
     </div>
 
   </main>
@@ -207,6 +210,16 @@ const mayHaveAccount = () => {
   } catch (e) {
     return false;
   }
+};
+
+// Essai sans compte : une premiere partie sur place. Il s'arrete des qu'une
+// victoire est gardee dans ce navigateur ; elle remonte dans le compte ensuite.
+const GUEST_KEY = 'stonk-essai';
+const readGuest = () => {
+  try { return localStorage.getItem(GUEST_KEY) === '1'; } catch (e) { return false; }
+};
+const hasLocalVictory = () => {
+  try { return JSON.parse(localStorage.getItem('dartVictories') || '[]').length > 0; } catch (e) { return false; }
 };
 
 // Lazy-load each game screen: the home bundle no longer ships the 10 games, the
@@ -235,6 +248,8 @@ export default {
     return {
       user: null,
       authReady: false,
+      guest: readGuest(), // garde au rechargement : une tablette en veille recharge la page en pleine partie
+      trialUsed: hasLocalVictory(),
       selectedGame: 'cricket',
       // « Jouer a distance » est une option de la partie en cours de creation.
       remotePlay: false,
@@ -329,7 +344,8 @@ export default {
     // a distance. Le distant n'a pas de racine a lui.
     screen() {
       if (!this.authReady) return 'boot';
-      if (!this.user) return 'login';
+      // L'essai ne vaut que sur place : une partie a distance demande un compte.
+      if (!this.user && (!this.guest || this.trialUsed || this.remoteView)) return 'login';
       if (this.remoteView === 'game') return 'remote-game';
       if (this.remoteView === 'join') return 'remote-join';
       return this.currentComponent ? 'local-game' : 'home';
@@ -357,7 +373,7 @@ export default {
     newPlayerName() { this.playerError = ''; },
     // De retour a l'accueil : la partie quittee (ou gagnee) se relit.
     currentComponent(c) {
-      if (!c) { this.savedGame = readSavedGame(); this.resuming = false; }
+      if (!c) { this.savedGame = readSavedGame(); this.resuming = false; this.trialUsed = hasLocalVictory(); }
     },
     // Le distant peut rendre la case inapplicable (jeu sans moteur distant) :
     // on la decoche plutot que de laisser une option morte cochee.
@@ -423,8 +439,22 @@ export default {
       }
     },
 
+    setGuest(on) {
+      this.guest = on;
+      try { if (on) localStorage.setItem(GUEST_KEY, '1'); else localStorage.removeItem(GUEST_KEY); } catch (e) { /* stockage indisponible */ }
+    },
+    startTrial() {
+      this.exitRemote();
+      this.setGuest(true);
+    },
+    askLogin() {
+      this.currentComponent = null;
+      this.setGuest(false);
+    },
+
     async onConnected(user) {
       this.user = user;
+      this.setGuest(false);
       const m = await loadAuth();
       m.onUserChange((u) => { this.user = u; });
       this.afterLogin();
@@ -435,6 +465,7 @@ export default {
       try {
         const { default: results } = await import('./services/resultsService.js');
         await results.importLocalVictories();
+        this.trialUsed = hasLocalVictory();
       } catch (error) {
         console.error('Reprise des victoires locales :', error);
       }
@@ -444,7 +475,7 @@ export default {
       const m = await loadAuth();
       m.logout();
       this.user = null;
-      this.currentComponent = null;
+      this.askLogin();
       this.exitRemote();
     },
 
@@ -455,6 +486,10 @@ export default {
       if (!game || !this.canLaunch || this.launching) return;
       if (!this.remotePlay) {
         this.startGameDirectly(game);
+        return;
+      }
+      if (!this.user) {
+        this.askLogin();
         return;
       }
       this.launching = true;

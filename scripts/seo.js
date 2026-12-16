@@ -105,7 +105,7 @@ ${body}
 }
 
 const PLAY = `<h2>Compter les points avec Stonk</h2>
-<p>Stonk est un tableau de score gratuit pour les fléchettes. Il tient les comptes à ta place sur téléphone, tablette ou ordinateur, pour une partie autour de la même cible ou à distance, chacun chez soi. La connexion se fait avec un code reçu par email, sans mot de passe.</p>
+<p>Stonk est un tableau de score gratuit pour les fléchettes. Il tient les comptes à ta place sur téléphone, tablette ou ordinateur, pour une partie autour de la même cible ou à distance, chacun chez soi. La première partie sur place se joue sans compte. Ensuite, la connexion se fait avec un code reçu par email, sans mot de passe.</p>
 <a class="go" href="/">Lancer une partie</a>`
 
 export function gamePage(p, fonts = {}) {
